@@ -3,6 +3,9 @@ package com.gathin.tvhome;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.util.Log;
@@ -12,13 +15,14 @@ import android.widget.Toast;
  * Zikir button on the home screen. Off by default.
  * Tap: turn on or off. Hold OK: choose a surah from a list.
  * Plays Quran recitation audio only (no picture): Mishary Alafasy, Hafs from Asim, murattal, all 114 surahs.
- * The chosen surah repeats. Audio comes from quran.com (Mishary Alafasy, murattal).
+ * Plays the surahs in order, then back to Al-Fatihah. Turning off keeps the surah and place. Audio comes from quran.com (Mishary Alafasy, murattal).
  */
 public final class ZikirPlayer {
     private static final String TAG = "TvHome.Zikir";
     private static final String PREFS = "zikir_player";
     private static final String KEY_ON = "on";
     private static final String KEY_SURAH = "surah";
+    private static final String KEY_POS = "pos";
 
     private static final String[] NAMES = {
             "Al-Fatihah", "Al-Baqarah", "Ali 'Imran", "An-Nisa", "Al-Ma'idah",
@@ -165,6 +169,21 @@ public final class ZikirPlayer {
 
     private static MediaPlayer player;
     private static int failures;
+    /** Surah now playing (index into TRACKS) and the app context for saving it. */
+    private static int currentTrack;
+    private static Context appCtx;
+    private static final Handler HANDLER = new Handler(Looper.getMainLooper());
+    /** Saves the place every few seconds, so it survives the TV going off without a stop. */
+    private static final Runnable SAVE_TICK = new Runnable() {
+        @Override
+        public void run() {
+            if (player != null) {
+                savePlace(currentTrack, currentPosition());
+                HANDLER.postDelayed(this, SAVE_EVERY_MS);
+            }
+        }
+    };
+    private static final long SAVE_EVERY_MS = 5000;
 
     private ZikirPlayer() {
     }
@@ -173,7 +192,7 @@ public final class ZikirPlayer {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ON, false);
     }
 
-    /** Index of the chosen surah (0 = Al-Fatihah). */
+    /** Index of the surah to play next time (0 = Al-Fatihah). */
     public static int selected(Context ctx) {
         int i = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_SURAH, 0);
         return (i >= 0 && i < TRACKS.length) ? i : 0;
@@ -191,7 +210,7 @@ public final class ZikirPlayer {
         return next;
     }
 
-    /** Shows the surah list. Choosing one saves it, turns Zikir on and plays it. onChanged refreshes the button. */
+    /** Shows the surah list. Choosing one starts it from the beginning. onChanged refreshes the button. */
     public static void showPicker(Activity activity, Runnable onChanged) {
         int current = selected(activity);
         new AlertDialog.Builder(activity)
@@ -200,6 +219,7 @@ public final class ZikirPlayer {
                 .setSingleChoiceItems(NAMES, current, (dialog, which) -> {
                     activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                             .putInt(KEY_SURAH, which)
+                            .putInt(KEY_POS, 0)
                             .putBoolean(KEY_ON, true)
                             .apply();
                     dialog.dismiss();
@@ -213,45 +233,86 @@ public final class ZikirPlayer {
                 .show();
     }
 
+    /** Plays from the saved surah and place. After the last surah (An-Nas) it goes back to Al-Fatihah. */
     public static void start(Activity activity) {
-        stop();
+        appCtx = activity.getApplicationContext();
+        SharedPreferences p = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        int track = selected(activity);
+        int pos = Math.max(0, p.getInt(KEY_POS, 0));
         failures = 0;
-        play(selected(activity));
+        releasePlayer();
+        play(track, pos);
     }
 
-    private static void play(int track) {
+    private static void play(int track, int seekMs) {
         releasePlayer();
+        currentTrack = track;
         try {
             MediaPlayer mp = new MediaPlayer();
             mp.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build());
-            mp.setOnPreparedListener(MediaPlayer::start);
-            // The chosen surah repeats until turned off.
-            mp.setOnCompletionListener(done -> play(track));
+            mp.setOnPreparedListener(prepared -> {
+                if (seekMs > 0) {
+                    prepared.seekTo(seekMs);
+                }
+                prepared.start();
+            });
+            // Next surah; after An-Nas, back to Al-Fatihah. The place starts again at the top.
+            mp.setOnCompletionListener(done -> {
+                int next = (track + 1) % TRACKS.length;
+                savePlace(next, 0);
+                play(next, 0);
+            });
             mp.setOnErrorListener((err, what, extra) -> {
                 Log.w(TAG, "Track " + track + " failed: " + what + "/" + extra);
                 failures++;
                 if (failures < 3) {
-                    play(track);
+                    play(track, seekMs);
                 }
                 return true;
             });
             mp.setDataSource(TRACKS[track]);
             mp.prepareAsync();
             player = mp;
+            HANDLER.removeCallbacks(SAVE_TICK);
+            HANDLER.postDelayed(SAVE_TICK, SAVE_EVERY_MS);
         } catch (Exception e) {
             Log.w(TAG, "Could not start the Zikir player", e);
             releasePlayer();
         }
     }
 
+    /** Turns playback off and keeps the surah and place for next time. */
     public static void stop() {
+        if (player != null) {
+            savePlace(currentTrack, currentPosition());
+        }
         releasePlayer();
     }
 
+    private static int currentPosition() {
+        try {
+            return player != null ? player.getCurrentPosition() : 0;
+        } catch (IllegalStateException e) {
+            return 0;
+        }
+    }
+
+    /** Keeps the surah and the place in it, so the next start resumes there. */
+    private static void savePlace(int track, int posMs) {
+        if (appCtx == null) {
+            return;
+        }
+        appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt(KEY_SURAH, track)
+                .putInt(KEY_POS, Math.max(0, posMs))
+                .apply();
+    }
+
     private static void releasePlayer() {
+        HANDLER.removeCallbacks(SAVE_TICK);
         if (player != null) {
             MediaPlayer mp = player;
             player = null;

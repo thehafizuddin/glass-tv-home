@@ -9,6 +9,11 @@ import android.os.Looper;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.util.Log;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.Writer;
 import android.widget.Toast;
 
 /**
@@ -204,14 +209,64 @@ public final class ZikirPlayer {
     }
 
     /** Flips the saved state, starts or stops playback, and returns the new state. */
-    public static boolean toggle(Activity activity) {
-        boolean next = !isOn(activity);
+    public static boolean toggle(Context ctx) {
+        boolean next = !isOn(ctx);
         if (next) {
-            start(activity);
+            start(ctx);
         } else {
             stop();
         }
         return next;
+    }
+
+    /** Moves the saved surah by delta (wraps around). Plays the new surah if it is already on. */
+    public static void skip(Context ctx, int delta) {
+        int count = TRACKS.length;
+        int next = ((selected(ctx) + delta) % count + count) % count;
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt(KEY_SURAH, next)
+                .putInt(KEY_POS, 0)
+                .apply();
+        if (isOn(ctx)) {
+            start(ctx);
+        }
+    }
+
+    /** Picks a surah by index (0 to 113), starts it from the beginning and plays it. */
+    public static void select(Context ctx, int index) {
+        if (index < 0 || index >= TRACKS.length) {
+            return;
+        }
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt(KEY_SURAH, index)
+                .putInt(KEY_POS, 0)
+                .apply();
+        start(ctx);
+    }
+
+    /**
+     * Writes quran-status.txt in the app's folder on the TV, so the web remote can show
+     * what is playing. Lines: on=0|1, surah=<index>, name=<surah name>.
+     */
+    public static void writeStatus(Context ctx) {
+        if (ctx == null) {
+            return;
+        }
+        File dir = ctx.getExternalFilesDir(null);
+        if (dir == null) {
+            return;
+        }
+        int idx = selected(ctx);
+        File file = new File(dir, "quran-status.txt");
+        try (Writer w = new FileWriter(file)) {
+            w.write("on=" + (isOn(ctx) ? 1 : 0) + "\n");
+            w.write("surah=" + idx + "\n");
+            w.write("name=" + NAMES[idx] + "\n");
+            // The TV's adb shell reads this file for the web remote; other apps still cannot write it.
+            file.setReadable(true, false);
+        } catch (IOException e) {
+            Log.w(TAG, "Could not write the Quran status", e);
+        }
     }
 
     /** Shows the surah list. Choosing one starts it from the beginning. onChanged refreshes the button. */
@@ -237,10 +292,10 @@ public final class ZikirPlayer {
     }
 
     /** Plays from the saved surah and place. After the last surah (An-Nas) it goes back to Al-Fatihah. */
-    public static void start(Activity activity) {
-        appCtx = activity.getApplicationContext();
+    public static void start(Context ctx) {
+        appCtx = ctx.getApplicationContext();
         SharedPreferences p = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        int track = selected(activity);
+        int track = selected(appCtx);
         int pos = Math.max(0, p.getInt(KEY_POS, 0));
         failures = 0;
         releasePlayer();
@@ -279,6 +334,7 @@ public final class ZikirPlayer {
             mp.setDataSource(TRACKS[track]);
             mp.prepareAsync();
             player = mp;
+            writeStatus(appCtx);
             HANDLER.removeCallbacks(SAVE_TICK);
             HANDLER.postDelayed(SAVE_TICK, SAVE_EVERY_MS);
         } catch (Exception e) {
@@ -326,5 +382,6 @@ public final class ZikirPlayer {
                 // Already released.
             }
         }
+        writeStatus(appCtx);
     }
 }

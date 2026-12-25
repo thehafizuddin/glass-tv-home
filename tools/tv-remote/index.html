@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glass TV · Kawalan</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #111418; color: #f2f4f7; }
+  main { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 20px; margin: 4px 0 16px; font-weight: 600; }
+  .card { background: #1c2128; border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .label { font-size: 13px; color: #9aa4b2; margin-bottom: 6px; }
+  .now { font-size: 22px; font-weight: 600; }
+  .state { display: inline-block; font-size: 13px; padding: 3px 10px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
+  .on { background: #1f6f43; color: #dff7e9; }
+  .off { background: #3a414b; color: #c9d1db; }
+  .row { display: flex; gap: 10px; }
+  button { font: inherit; color: #f2f4f7; background: #2a313a; border: 0; border-radius: 14px; padding: 16px 8px; min-height: 56px; flex: 1; font-size: 16px; cursor: pointer; }
+  button:active { background: #3a4450; }
+  button.primary { background: #2f6fed; }
+  button.primary:active { background: #2458c4; }
+  button:disabled { opacity: .5; }
+  select { width: 100%; font: inherit; background: #2a313a; color: #f2f4f7; border: 0; border-radius: 14px; padding: 14px; font-size: 16px; margin-top: 10px; }
+  .pad { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto auto auto; gap: 10px; margin-top: 4px; }
+  .pad .up { grid-column: 2; grid-row: 1; }
+  .pad .left { grid-column: 1; grid-row: 2; }
+  .pad .ok { grid-column: 2; grid-row: 2; background: #2f6fed; }
+  .pad .right { grid-column: 3; grid-row: 2; }
+  .pad .down { grid-column: 2; grid-row: 3; }
+  .tools { margin-top: 10px; }
+  #msg { min-height: 22px; font-size: 14px; color: #f5c26b; margin: 6px 2px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Glass TV · Kawalan</h1>
+
+  <section class="card">
+    <div class="label">Sedang dibaca</div>
+    <div class="now"><span id="name">Memuat…</span><span id="state" class="state off">OFF</span></div>
+  </section>
+
+  <section class="card">
+    <div class="label">Quran (Mishary Alafasy)</div>
+    <div class="row">
+      <button id="prev" data-act="prev">⏮ Sebelum</button>
+      <button id="toggle" class="primary" data-act="toggle">▶ Main / ⏹ Henti</button>
+      <button id="next" data-act="next">Seterusnya ⏭</button>
+    </div>
+    <select id="pick" aria-label="Pilih surah"><option>Memuat senarai…</option></select>
+  </section>
+
+  <section class="card">
+    <div class="label">Butang remote</div>
+    <div class="pad">
+      <button class="up" data-key="up" aria-label="Atas">▲</button>
+      <button class="left" data-key="left" aria-label="Kiri">◀</button>
+      <button class="ok" data-key="ok">OK</button>
+      <button class="right" data-key="right" aria-label="Kanan">▶</button>
+      <button class="down" data-key="down" aria-label="Bawah">▼</button>
+    </div>
+    <div class="row tools">
+      <button data-key="back">⟵ Back</button>
+      <button data-key="home">⌂ Home</button>
+    </div>
+  </section>
+
+  <div id="msg" role="status"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let names = [];
+let busy = false;
+
+function say(text) { $("msg").textContent = text || ""; }
+
+function show(st) {
+  if (!st || !st.ok) {
+    $("name").textContent = "TV tak dapat dihubungi";
+    $("state").textContent = "—";
+    $("state").className = "state off";
+    return;
+  }
+  $("name").textContent = st.name || "";
+  $("state").textContent = st.on ? "ON" : "OFF";
+  $("state").className = "state " + (st.on ? "on" : "off");
+  $("toggle").textContent = st.on ? "⏹ Henti" : "▶ Main";
+  const pick = $("pick");
+  if (document.activeElement !== pick) pick.value = String(st.surah);
+}
+
+async function call(path, body) {
+  const opts = { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json" } };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+async function refresh() {
+  try { show(await call("/api/status")); } catch (e) { show(null); }
+}
+
+async function run(fn) {
+  if (busy) return;
+  busy = true;
+  document.querySelectorAll("button, select").forEach((b) => b.disabled = true);
+  try { await fn(); } catch (e) { say("Sambungan ke server gagal."); }
+  busy = false;
+  document.querySelectorAll("button, select").forEach((b) => b.disabled = false);
+}
+
+document.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => run(async () => {
+  const res = await call("/api/quran", { action: b.dataset.act });
+  say(res.ok ? "" : res.error);
+  if (res.status) show(res.status);
+})));
+
+document.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => run(async () => {
+  const res = await call("/api/key", { key: b.dataset.key });
+  say(res.ok ? "" : res.error);
+})));
+
+$("pick").addEventListener("change", () => run(async () => {
+  const index = Number($("pick").value);
+  const res = await call("/api/quran", { action: "select", index });
+  say(res.ok ? "" : res.error);
+  if (res.status) show(res.status);
+}));
+
+async function loadNames() {
+  try {
+    names = (await call("/api/surahs")).names || [];
+    $("pick").innerHTML = names.map((n, i) => `<option value="${i}">${i + 1}. ${n}</option>`).join("");
+  } catch (e) {
+    $("pick").innerHTML = "<option>Senarai tidak dapat dimuat</option>";
+  }
+}
+
+loadNames();
+refresh();
+setInterval(refresh, 4000);
+</script>
+</body>
+</html>

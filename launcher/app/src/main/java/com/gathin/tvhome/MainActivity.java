@@ -1535,6 +1535,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onResume() {
         super.onResume();
+        inFront = true;
+        // The Quran button shows the current surah; the status file tells the web remote too.
+        View zikirBtn = findViewById(R.id.btnZikir);
+        if (zikirBtn != null) {
+            refreshZikirPill(zikirBtn);
+        }
+        ZikirPlayer.writeStatus(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(packageReceiver, packageFilter, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -1673,6 +1680,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
     }
 
+    /** True while the home screen is in front (set in onResume and onPause). */
+    static volatile boolean inFront;
+
     /** Shows the surah name on the Quran button, dimmed while the audio is off. */
     private void refreshZikirPill(View v) {
         if (v instanceof android.widget.TextView) {
@@ -1684,6 +1694,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onPause() {
         super.onPause();
+        inFront = false;
         // Another app is coming to the front: the Quran audio goes off (its place is kept).
         ZikirPlayer.stop();
         if (btnCandyBox instanceof FrameLayout) {

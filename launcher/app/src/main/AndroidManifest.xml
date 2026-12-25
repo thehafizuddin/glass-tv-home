@@ -118,6 +118,19 @@
             </intent-filter>
         </receiver>
 
+        <!-- Quran player remote (web remote, adb only: the shell holds DUMP, other apps do not). -->
+        <receiver
+            android:name=".QuranBroadcastReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.gathin.tvhome.QURAN_TOGGLE" />
+                <action android:name="com.gathin.tvhome.QURAN_NEXT" />
+                <action android:name="com.gathin.tvhome.QURAN_PREV" />
+                <action android:name="com.gathin.tvhome.QURAN_SELECT" />
+            </intent-filter>
+        </receiver>
+
         <!-- Remaps the remote's app buttons (AppKeys); adb only: the shell holds DUMP, other apps do not. -->
         <receiver
             android:name=".AppKeys$Receiver"

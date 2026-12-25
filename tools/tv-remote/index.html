@@ -83,6 +83,8 @@
   .app { appearance: none; min-width: 0; min-height: 88px; padding: 8px 3px 7px; border-radius: var(--radius-tile); border: 1px solid rgba(255,255,255,.095); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.035)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: #fff; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.11); }
   .app-icon { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 12px; display: grid; place-items: center; background: var(--color-lime-wash); border: 1px solid rgba(206,250,5,.2); color: var(--color-lime); box-shadow: inset 0 1px 0 rgba(255,255,255,.13); }
   .app-icon .ic { width: 21px; height: 21px; }
+  .app-icon.logo { overflow: hidden; border: 0; background: none; box-shadow: none; }
+  .app-icon img { display: block; width: 36px; height: 36px; object-fit: contain; }
   .app-name { display: flex; align-items: center; justify-content: center; max-width: 100%; min-height: 26px; font-size: 11px; line-height: 1.18; font-weight: 590; letter-spacing: -.05px; text-align: center; overflow-wrap: anywhere; color: rgba(255,255,255,.87); }
   footer { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 12px; }
   .status { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 14px; border-radius: 17px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); font-size: 11.5px; font-weight: 500; color: rgba(255,255,255,.68); overflow-wrap: anywhere; }
@@ -364,7 +366,7 @@ async function loadNames() {
   }
 }
 
-// Line icon for each known app; any other app gets the plain TV icon.
+// Line icon for each known app without a logo file; any other app gets the plain TV icon.
 const APP_ICONS = {
   "net.flystream.tv": "tv",
   "com.mitv.gallery": "image",
@@ -400,6 +402,13 @@ async function loadApps() {
       b.innerHTML = '<span class="app-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use/></svg></span><span class="app-name"></span>';
       b.querySelector("use").setAttribute("href", "#i-" + (APP_ICONS[app.package] || "tv"));
       b.lastElementChild.textContent = app.name;
+      if (app.icon) {
+        // The line icon stays until the real logo has loaded, and for good when it fails.
+        const img = new Image();
+        img.alt = "";
+        img.onload = () => { b.firstElementChild.className = "app-icon logo"; b.firstElementChild.replaceChildren(img); };
+        img.src = app.icon;
+      }
       b.addEventListener("click", () => run(async () => {
         const out = await call("/api/launch", { package: app.package });
         say(out.ok ? "" : out.error);

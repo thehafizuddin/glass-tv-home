@@ -70,6 +70,7 @@ public final class ZikirPlayer {
         int current = selected(activity);
         new AlertDialog.Builder(activity)
                 .setTitle("Pilih surah (Abdulghani Abdullah)")
+                .setCancelable(true)
                 .setSingleChoiceItems(NAMES, current, (dialog, which) -> {
                     activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                             .putInt(KEY_SURAH, which)
@@ -77,7 +78,7 @@ public final class ZikirPlayer {
                             .apply();
                     dialog.dismiss();
                     start(activity);
-                    Toast.makeText(activity, "Zikir: " + NAMES[which], Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, "Quran: " + NAMES[which], Toast.LENGTH_SHORT).show();
                     if (onChanged != null) {
                         onChanged.run();
                     }

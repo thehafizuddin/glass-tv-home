@@ -873,7 +873,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         // The grid only shows the shape on the tray.
         glider.addCompanion(grid, tray.area);
-        for (int id : new int[]{R.id.btnInputs, R.id.btnWifi, R.id.btnAssistant, R.id.btnCandyBox, R.id.btnSettings}) {
+        for (int id : new int[]{R.id.btnInputs, R.id.btnWifi, R.id.btnAssistant, R.id.btnCandyBox, R.id.btnZikir, R.id.btnSettings}) {
             View pill = findViewById(id);
             if (pill == null) continue;
             float radius = 21f * density;
@@ -998,7 +998,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             btnZikir.setOnClickListener(v -> {
                 boolean on = ZikirPlayer.toggle(this);
                 v.setAlpha(on ? 1f : 0.5f);
-                Toast.makeText(this, on ? "Zikir: ON" : "Zikir: OFF", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, on ? "Quran: ON" : "Quran: OFF", Toast.LENGTH_SHORT).show();
             });
             // Hold OK on the Zikir button to choose a surah.
             btnZikir.setOnLongClickListener(v -> {
@@ -1027,6 +1027,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 return true;
             }
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return true;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                // One fixed order for the top bar, so Quran sits between the avatar and Settings.
+                View[] order = {btnInputs, btnWifi, btnAssistant, btnCandyBox,
+                        findViewById(R.id.btnZikir), btnSettings};
+                int idx = -1;
+                for (int i = 0; i < order.length; i++) {
+                    if (order[i] == v) idx = i;
+                }
+                if (idx >= 0) {
+                    int step = keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1;
+                    for (int j = idx + step; j >= 0 && j < order.length; j += step) {
+                        View target = order[j];
+                        if (target != null && target.getVisibility() == View.VISIBLE) {
+                            target.requestFocus();
+                            return true;
+                        }
+                    }
+                    return true;
+                }
+            }
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 if (v.getId() == R.id.btnSettings || v.getId() == R.id.btnCandyBox) {
                     if (ayahBlock != null && ayahBlock.getVisibility() == View.VISIBLE) {
@@ -1125,6 +1145,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             return false;
         };
+        View zikirPill = findViewById(R.id.btnZikir);
+        if (zikirPill != null) {
+            // Short OK press toggles Quran on or off; holding OK for half a second opens the surah list.
+            zikirPill.setOnKeyListener((v, keyCode, event) -> {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                        || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                    if (event.getAction() == KeyEvent.ACTION_UP) {
+                        if (event.getEventTime() - event.getDownTime() >= 500) {
+                            v.performLongClick();
+                        } else {
+                            v.performClick();
+                        }
+                    }
+                    return true;
+                }
+                return pillKeys.onKey(v, keyCode, event);
+            });
+        }
         if (btnInputs != null) btnInputs.setOnKeyListener(pillKeys);
         if (btnWifi != null) btnWifi.setOnKeyListener(pillKeys);
         if (btnAssistant != null) btnAssistant.setOnKeyListener(pillKeys);

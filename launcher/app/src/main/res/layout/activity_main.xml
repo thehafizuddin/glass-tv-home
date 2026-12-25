@@ -868,6 +868,9 @@
                     style="@style/TopMenuButton"
                     android:layout_width="wrap_content"
                     android:layout_marginEnd="8dp"
+                    android:maxWidth="200dp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:focusable="true"
                     android:text="Quran"
                     android:contentDescription="Quran on atau off, tekan lama untuk pilih surah" />

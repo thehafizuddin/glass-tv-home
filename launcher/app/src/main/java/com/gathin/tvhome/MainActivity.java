@@ -994,15 +994,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         View btnZikir = findViewById(R.id.btnZikir);
         if (btnZikir != null) {
-            btnZikir.setAlpha(ZikirPlayer.isOn(this) ? 1f : 0.5f);
+            refreshZikirPill(btnZikir);
             btnZikir.setOnClickListener(v -> {
                 boolean on = ZikirPlayer.toggle(this);
-                v.setAlpha(on ? 1f : 0.5f);
+                refreshZikirPill(v);
                 Toast.makeText(this, on ? "Quran: ON" : "Quran: OFF", Toast.LENGTH_SHORT).show();
             });
             // Hold OK on the Zikir button to choose a surah.
             btnZikir.setOnLongClickListener(v -> {
-                ZikirPlayer.showPicker(this, () -> v.setAlpha(ZikirPlayer.isOn(this) ? 1f : 0.5f));
+                ZikirPlayer.showPicker(this, () -> refreshZikirPill(v));
                 return true;
             });
         }
@@ -1673,9 +1673,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
     }
 
+    /** Shows the surah name on the Quran button, dimmed while the audio is off. */
+    private void refreshZikirPill(View v) {
+        if (v instanceof android.widget.TextView) {
+            ((android.widget.TextView) v).setText(ZikirPlayer.label(this));
+        }
+        v.setAlpha(ZikirPlayer.isOn(this) ? 1f : 0.5f);
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
+        // Another app is coming to the front: the Quran audio goes off (its place is kept).
+        ZikirPlayer.stop();
         if (btnCandyBox instanceof FrameLayout) {
             FrameLayout fb = (FrameLayout) btnCandyBox;
             for (int i = 0; i < fb.getChildCount(); i++) {

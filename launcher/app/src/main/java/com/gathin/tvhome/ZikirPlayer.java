@@ -20,7 +20,6 @@ import android.widget.Toast;
 public final class ZikirPlayer {
     private static final String TAG = "TvHome.Zikir";
     private static final String PREFS = "zikir_player";
-    private static final String KEY_ON = "on";
     private static final String KEY_SURAH = "surah";
     private static final String KEY_POS = "pos";
 
@@ -188,8 +187,9 @@ public final class ZikirPlayer {
     private ZikirPlayer() {
     }
 
+    /** On means audio is playing now. After the app restarts, it is off until pressed. */
     public static boolean isOn(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ON, false);
+        return player != null;
     }
 
     /** Index of the surah to play next time (0 = Al-Fatihah). */
@@ -198,10 +198,14 @@ public final class ZikirPlayer {
         return (i >= 0 && i < TRACKS.length) ? i : 0;
     }
 
+    /** Button text: the surah that is read now, or where it resumes. */
+    public static String label(Context ctx) {
+        return "Quran · " + NAMES[selected(ctx)];
+    }
+
     /** Flips the saved state, starts or stops playback, and returns the new state. */
     public static boolean toggle(Activity activity) {
         boolean next = !isOn(activity);
-        activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, next).apply();
         if (next) {
             start(activity);
         } else {
@@ -220,7 +224,6 @@ public final class ZikirPlayer {
                     activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                             .putInt(KEY_SURAH, which)
                             .putInt(KEY_POS, 0)
-                            .putBoolean(KEY_ON, true)
                             .apply();
                     dialog.dismiss();
                     start(activity);

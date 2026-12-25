@@ -4,10 +4,12 @@
 It runs on a computer that can reach the TV over adb (TV_HOST). It listens on one address only
 (--bind). With --password-file, every page and every command asks for a username and password
 (HTTP Basic login); the username is --user and the password is read from that file, never from
-the code. Only the commands listed below are sent to the TV.
+the code. Only the commands listed below are sent to the TV. With --icons-dir, app buttons show the
+logos in that folder (<package>.png). The logos belong to other companies, so keep them outside the repo.
 
   TV_HOST=100.68.102.40:5555 python3 tools/tv-remote/server.py --bind 100.104.89.33 --port 8765 \
-      --user you@example.com --password-file /path/outside/repo/remote-password.txt
+      --user you@example.com --password-file /path/outside/repo/remote-password.txt \
+      --icons-dir /path/outside/repo/tv-app-icons
 """
 import argparse
 import base64
@@ -102,8 +104,43 @@ APP_LABELS = {
     "com.xiaomi.mitv.mediaexplorer": "Media Explorer",
     "com.xiaomi.mitv.smartshare": "Screen mirror",
 }
+# The only apps whose logo is served. A request is matched against this list; it never becomes a file path.
+ICON_PACKAGES = (
+    "appnovatica.tv",
+    "com.google.android.youtube.tv",
+    "com.google.android.youtube.tvmusic",
+    "com.mitv.gallery",
+    "com.mitv.tvhome.atv",
+    "com.mitv.tvhome.mitvplus",
+    "com.netflix.ninja",
+    "com.xiaomi.mitv.mediaexplorer",
+    "com.xiaomi.mitv.smartshare",
+    "in.startv.hotstar.dplus.tv",
+)
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+# Filled by main() from --icons-dir: {"/icons/<package>.png": PNG bytes}. Empty means names only.
+ICONS = {}
 APPS_TTL = 600  # seconds to keep the app list before asking the TV again
 _apps_cache = {"at": 0.0, "apps": []}
+
+
+def load_icons(folder):
+    """Reads the logos of the listed apps once. Missing files and files that are not PNG are skipped."""
+    icons = {}
+    for package in ICON_PACKAGES:
+        try:
+            data = (Path(folder) / f"{package}.png").read_bytes()
+        except OSError:
+            continue
+        if data.startswith(PNG_MAGIC):
+            icons[f"/icons/{package}.png"] = data
+    return icons
+
+
+def with_icon(app):
+    """The app as the page sees it, with the address of its logo, or "" when there is none."""
+    url = f"/icons/{app['package']}.png"
+    return {**app, "icon": url if url in ICONS else ""}
 
 
 def list_apps(force=False):
@@ -205,8 +242,17 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/surahs":
             self.send_json(200, {"names": NAMES})
         elif self.path == "/api/apps":
-            apps = list_apps()
+            apps = [with_icon(a) for a in list_apps()]
             self.send_json(200, {"ok": bool(apps), "apps": apps, "error": "" if apps else "The TV's app list is not available right now."})
+        elif self.path in ICONS:
+            body = ICONS[self.path]
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "private, max-age=86400")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         else:
             self.send_json(404, {"ok": False, "error": "Not found."})
 
@@ -256,8 +302,11 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--user", help="username for the login (needs --password-file)")
     parser.add_argument("--password-file", help="file holding the login password (keep it outside the repo)")
+    parser.add_argument("--icons-dir", help="folder with app logos named <package>.png (keep it outside the repo)")
     args = parser.parse_args()
     global AUTH_HEADER
+    if args.icons_dir:
+        ICONS.update(load_icons(args.icons_dir))
     if args.password_file:
         if not args.user:
             parser.error("--password-file needs --user")

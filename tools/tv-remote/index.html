@@ -3,82 +3,98 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Glass TV · Kawalan</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: dark; --lime: #CEFA05; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #111418; color: #f2f4f7; }
-  main { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
-  h1 { font-size: 20px; margin: 4px 0 16px; font-weight: 600; }
-  .card { background: #1c2128; border-radius: 16px; padding: 16px; margin-bottom: 14px; }
-  .label { font-size: 13px; color: #9aa4b2; margin-bottom: 6px; }
-  .now { font-size: 22px; font-weight: 600; }
-  .state { display: inline-block; font-size: 13px; padding: 3px 10px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
-  .on { background: #1f6f43; color: #dff7e9; }
-  .off { background: #3a414b; color: #c9d1db; }
-  .row { display: flex; gap: 10px; }
-  button { font: inherit; color: #f2f4f7; background: #2a313a; border: 0; border-radius: 14px; padding: 16px 8px; min-height: 56px; flex: 1; font-size: 16px; cursor: pointer; }
-  button:active { background: #3a4450; }
-  button.primary { background: #2f6fed; }
-  button.primary:active { background: #2458c4; }
-  button:disabled { opacity: .5; }
-  select { width: 100%; font: inherit; background: #2a313a; color: #f2f4f7; border: 0; border-radius: 14px; padding: 14px; font-size: 16px; margin-top: 10px; }
-  .pad { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto auto auto; gap: 10px; margin-top: 4px; }
-  .pad .up { grid-column: 2; grid-row: 1; }
-  .pad .left { grid-column: 1; grid-row: 2; }
-  .pad .ok { grid-column: 2; grid-row: 2; background: #2f6fed; }
-  .pad .right { grid-column: 3; grid-row: 2; }
-  .pad .down { grid-column: 2; grid-row: 3; }
-  .tools { margin-top: 10px; }
-  #msg { min-height: 22px; font-size: 14px; color: #f5c26b; margin: 6px 2px 0; }
-  .apps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .apps button { min-height: 64px; font-size: 15px; word-break: break-word; }
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; color: #fff; background: #000; }
+  main { max-width: 480px; margin: auto; padding: 24px 16px 28px; background: radial-gradient(ellipse at 100% 15%, #ffffff18, transparent 50%); }
+  header, .line, .tools, .actions { display: flex; align-items: center; gap: 10px; }
+  header { margin-bottom: 22px; }
+  .mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 17px; background: #000; color: var(--lime); }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 29px; letter-spacing: -1.3px; }
+  h2 { font-size: 19px; letter-spacing: -.5px; }
+  .sub, label { font-size: 13px; font-weight: 600; }
+  .glass { background: #ffffff0d; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid #ffffff33; border-radius: 26px; padding: 19px; margin-bottom: 14px; box-shadow: inset 0 1px 0 #ffffff55, 0 7px 20px #0000000e; }
+  .line { justify-content: space-between; }
+  .pill { font-size: 12px; padding: 5px 11px; border-radius: 30px; background: var(--lime); color: #000; font-weight: 750; }
+  .pill.off { background: #333; color: inherit; }
+  #name { font-size: 37px; font-weight: 680; letter-spacing: -1.8px; margin: 12px 0 18px; overflow-wrap: anywhere; }
+  button, select { font: 600 15px system-ui, sans-serif; color: inherit; background: #ffffff12; border: 1px solid #ffffff35; border-radius: 16px; min-height: 56px; cursor: pointer; }
+  button:focus-visible, select:focus-visible { outline: 3px solid var(--lime); }
+  button:active { transform: scale(.98); }
+  button:disabled, select:disabled { opacity: .5; }
+  .actions { align-items: stretch; gap: 7px; }
+  .actions button { flex: 1; font-size: 14px; }
+  .actions b { display: block; font-size: 19px; }
+  .actions .primary, .pad .ok { background: var(--lime); color: #000; }
+  label { display: block; margin: 18px 0 6px; }
+  select { width: 100%; padding: 0 12px; }
+  option { background: #000; color: inherit; }
+  small { font-size: 12px; }
+  .grid { margin-top: 13px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+  .grid button { display: grid; place-items: center; font-size: 13px; line-height: 1.25; padding: 6px; overflow-wrap: anywhere; }
+  .grid img { width: 32px; height: 32px; object-fit: contain; }
+  .grid .note { grid-column: 1 / -1; }
+  .pad { margin: 17px auto; display: grid; grid-template-columns: repeat(3, 1fr); width: min(100%, 235px); gap: 5px; padding: 12px; border-radius: 40px; background: #ffffff0a; box-shadow: inset 0 1px 5px #00000033; }
+  .pad button { font-size: 21px; }
+  .pad .up, .pad .ok, .pad .down { grid-column: 2; }
+  .pad .left { grid-column: 1; }
+  .pad .right { grid-column: 3; }
+  .tools button { flex: 1; }
+  footer { text-align: center; font-size: 13px; padding: 3px; min-height: 25px; }
+  @media (min-width: 481px) {
+    main { background: none; }
+    body { background: #000 radial-gradient(ellipse at 100% 15%, #ffffff18, transparent 50%) no-repeat; min-height: 100vh; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>Glass TV · Kawalan</h1>
+  <header>
+    <div class="mark"><svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="4"/><path d="M8 21h8"/></svg></div>
+    <div><h1>Glass TV</h1><p class="sub">Alat kawalan TV</p></div>
+  </header>
 
-  <section class="card">
-    <div class="label">Sedang dibaca</div>
-    <div class="now"><span id="name">Memuat…</span><span id="state" class="state off">OFF</span></div>
-  </section>
-
-  <section class="card">
-    <div class="label">Quran (Mishary Alafasy)</div>
-    <div class="row">
-      <button id="prev" data-act="prev">⏮ Sebelum</button>
-      <button id="toggle" class="primary" data-act="toggle">▶ Main / ⏹ Henti</button>
-      <button id="next" data-act="next">Seterusnya ⏭</button>
+  <section class="glass">
+    <div class="line"><h2>Sedang dibaca</h2><span id="state" class="pill off">○ OFF</span></div>
+    <p id="name">Memuat…</p>
+    <div class="actions">
+      <button data-act="prev"><b aria-hidden="true">❮</b>Sebelum</button>
+      <button id="toggle" class="primary" data-act="toggle"><b aria-hidden="true">▶&#xFE0E;</b><span>Main / Henti</span></button>
+      <button data-act="next"><b aria-hidden="true">❯</b>Seterusnya</button>
     </div>
-    <select id="pick" aria-label="Pilih surah"><option>Memuat senarai…</option></select>
+    <label for="pick">Pilih surah</label>
+    <select id="pick"><option>Memuat senarai…</option></select>
   </section>
 
-  <section class="card">
-    <div class="label">Apps dalam TV</div>
-    <div id="apps" class="apps"><button disabled>Memuat…</button></div>
+  <section class="glass">
+    <div class="line"><h2>Apps dalam TV</h2><small id="count"></small></div>
+    <div id="apps" class="grid"><button class="note" disabled>Memuat…</button></div>
   </section>
 
-  <section class="card">
-    <div class="label">Butang remote</div>
+  <section class="glass">
+    <h2>Butang remote</h2>
     <div class="pad">
-      <button class="up" data-key="up" aria-label="Atas">▲</button>
-      <button class="left" data-key="left" aria-label="Kiri">◀</button>
+      <button class="up" data-key="up" aria-label="Atas">⌃</button>
+      <button class="left" data-key="left" aria-label="Kiri">‹</button>
       <button class="ok" data-key="ok">OK</button>
-      <button class="right" data-key="right" aria-label="Kanan">▶</button>
-      <button class="down" data-key="down" aria-label="Bawah">▼</button>
+      <button class="right" data-key="right" aria-label="Kanan">›</button>
+      <button class="down" data-key="down" aria-label="Bawah">⌄</button>
     </div>
-    <div class="row tools">
-      <button data-key="back">⟵ Back</button>
-      <button data-key="home">⌂ Home</button>
+    <div class="tools">
+      <button data-key="back">↶ Kembali</button>
+      <button data-key="home">⌂ Utama</button>
     </div>
   </section>
 
-  <div id="msg" role="status"></div>
+  <footer id="msg" role="status"></footer>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-let names = [];
+let current = null;
 let busy = false;
 
 function say(text) { $("msg").textContent = text || ""; }
@@ -87,13 +103,15 @@ function show(st) {
   if (!st || !st.ok) {
     $("name").textContent = "TV tak dapat dihubungi";
     $("state").textContent = "—";
-    $("state").className = "state off";
+    $("state").className = "pill off";
     return;
   }
   $("name").textContent = st.name || "";
-  $("state").textContent = st.on ? "ON" : "OFF";
-  $("state").className = "state " + (st.on ? "on" : "off");
-  $("toggle").textContent = st.on ? "⏹ Henti" : "▶ Main";
+  $("state").textContent = st.on ? "● ON" : "○ OFF";
+  $("state").className = st.on ? "pill" : "pill off";
+  $("toggle").firstElementChild.textContent = st.on ? "■" : "▶\uFE0E";
+  $("toggle").lastElementChild.textContent = st.on ? "Henti" : "Main";
+  current = st.surah;
   const pick = $("pick");
   if (document.activeElement !== pick) pick.value = String(st.surah);
 }
@@ -138,8 +156,9 @@ $("pick").addEventListener("change", () => run(async () => {
 
 async function loadNames() {
   try {
-    names = (await call("/api/surahs")).names || [];
-    $("pick").innerHTML = names.map((n, i) => `<option value="${i}">${i + 1}. ${n}</option>`).join("");
+    const names = (await call("/api/surahs")).names || [];
+    $("pick").replaceChildren(...names.map((n, i) => new Option(`${i + 1}. ${n}`, i)));
+    if (current !== null) $("pick").value = String(current);
   } catch (e) {
     $("pick").innerHTML = "<option>Senarai tidak dapat dimuat</option>";
   }
@@ -149,11 +168,21 @@ async function loadApps() {
   const box = $("apps");
   try {
     const res = await call("/api/apps");
-    if (!res.ok) { box.innerHTML = "<button disabled>Senarai tidak dapat dimuat</button>"; return; }
-    box.innerHTML = "";
+    if (!res.ok) { box.innerHTML = "<button class='note' disabled>Senarai tidak dapat dimuat</button>"; return; }
+    box.replaceChildren();
+    $("count").textContent = res.apps.length + " aplikasi";
     res.apps.forEach((app) => {
       const b = document.createElement("button");
+      b.title = app.name;
+      b.setAttribute("aria-label", "Buka " + app.name);
       b.textContent = app.name;
+      if (app.icon) {
+        const img = new Image();
+        img.alt = "";
+        img.onerror = () => { b.textContent = app.name; };
+        img.src = app.icon;
+        b.replaceChildren(img);
+      }
       b.addEventListener("click", () => run(async () => {
         const out = await call("/api/launch", { package: app.package });
         say(out.ok ? "" : out.error);
@@ -161,7 +190,7 @@ async function loadApps() {
       box.appendChild(b);
     });
   } catch (e) {
-    box.innerHTML = "<button disabled>Senarai tidak dapat dimuat</button>";
+    box.innerHTML = "<button class='note' disabled>Senarai tidak dapat dimuat</button>";
   }
 }
 

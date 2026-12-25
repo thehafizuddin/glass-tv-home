@@ -171,6 +171,12 @@ ICON_PACKAGES = (
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 # Filled by main() from --icons-dir: {"/icons/<package>.png": PNG bytes}. Empty means names only.
 ICONS = {}
+# The page's own home screen icon. Phones may ask for it without the session cookie, so it needs no login.
+# These exact addresses are the only ones; a request never becomes a file path.
+HOME_ICONS = {
+    "/apple-touch-icon.png": HERE / "apple-touch-icon-180.png",
+    "/apple-touch-icon-1024.png": HERE / "apple-touch-icon-1024.png",
+}
 APPS_TTL = 600  # seconds to keep the app list before asking the TV again
 _apps_cache = {"at": 0.0, "apps": []}
 
@@ -283,6 +289,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_png(self, body):
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "private, max-age=86400")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def cookie_header(self, value, seconds):
         return {"Set-Cookie": f"{SESSION_COOKIE}={value}; Max-Age={seconds}; Path=/; HttpOnly; Secure; SameSite=Lax"}
 
@@ -315,6 +330,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/index.html"):
             return self.send_page()
+        if self.path in HOME_ICONS:
+            return self.send_png(HOME_ICONS[self.path].read_bytes())
         if not self.is_allowed():
             return self.deny()
         if self.path == "/api/status":
@@ -325,14 +342,7 @@ class Handler(BaseHTTPRequestHandler):
             apps = [with_icon(a) for a in list_apps()]
             self.send_json(200, {"ok": bool(apps), "apps": apps, "error": "" if apps else "The TV's app list is not available right now."})
         elif self.path in ICONS:
-            body = ICONS[self.path]
-            self.send_response(200)
-            self.send_header("Content-Type", "image/png")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Cache-Control", "private, max-age=86400")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            self.send_png(ICONS[self.path])
         else:
             self.send_json(404, {"ok": False, "error": "Not found."})
 

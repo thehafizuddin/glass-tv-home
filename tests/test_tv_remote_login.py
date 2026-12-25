@@ -2,6 +2,7 @@
 import http.client
 import importlib.util
 import json
+import struct
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -46,7 +47,9 @@ class LoginTest(unittest.TestCase):
             headers["Cookie"] = cookie
         conn.request(method, path, None if body is None else json.dumps(body), headers)
         response = conn.getresponse()
-        data = response.read().decode("utf-8")
+        data = response.read()
+        if response.getheader("Content-Type") != "image/png":
+            data = data.decode("utf-8")
         conn.close()
         return response, data
 
@@ -95,6 +98,20 @@ class LoginTest(unittest.TestCase):
         self.assertIn("Max-Age=0", response.getheader("Set-Cookie"))
         self.assertEqual(self.ask("GET", "/api/surahs", cookie=cookie)[0].status, 401, "a kept copy must not work")
         self.assertEqual(self.ask("GET", "/api/surahs", cookie=other)[0].status, 200)
+
+    def test_home_screen_icons(self):
+        for path, size in (("/apple-touch-icon.png", 180), ("/apple-touch-icon-1024.png", 1024)):
+            with self.subTest(path=path):
+                response, data = self.ask("GET", path)
+                self.assertEqual((response.status, response.getheader("Content-Type")), (200, "image/png"))
+                self.assertEqual(data[:8], remote.PNG_MAGIC)
+                self.assertEqual(struct.unpack(">II", data[16:24]), (size, size))
+        cookie = self.sign_in(OWNER)
+        for path in ("/apple-touch-icon-180.png", "/apple-touch-icon-512.png", "/apple-touch-icon.png/../server.py",
+                     "/apple-touch-icon.png/..%2fserver.py", "/../tv-remote/server.py", "//etc/passwd", "/server.py"):
+            with self.subTest(path=path):
+                self.assertEqual(self.ask("GET", path)[0].status, 401, "nothing else is open without a login")
+                self.assertEqual(self.ask("GET", path, cookie=cookie)[0].status, 404)
 
     def test_changed_and_expired_sessions_fail(self):
         cookie = self.sign_in(OWNER)

@@ -1,23 +1,30 @@
 package com.gathin.tvhome;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.util.Log;
+import android.widget.Toast;
 
 /**
  * Zikir button on the home screen. Off by default.
- * Plays Quran recitation audio only (no picture): Abdulghani Abdullah (Malaysia), Hafs from Asim, murattal,
- * surahs in order, looping. Audio comes from Assabile (https://www.assabile.com). Turning it off stops the
- * player and releases it.
+ * Tap: turn on or off. Hold OK: choose a surah from a list.
+ * Plays Quran recitation audio only (no picture): Abdulghani Abdullah (Malaysia), Hafs from Asim, murattal.
+ * The chosen surah repeats. Audio comes from Assabile (https://www.assabile.com).
  */
 public final class ZikirPlayer {
     private static final String TAG = "TvHome.Zikir";
     private static final String PREFS = "zikir_player";
     private static final String KEY_ON = "on";
+    private static final String KEY_SURAH = "surah";
 
-    /** Surahs in order: Al-Fatihah, Al-Baqarah, Al-Ma'idah, Al-An'am, Al-Mulk, Al-A'la, Ash-Shams, Al-Layl... */
+    private static final String[] NAMES = {
+            "Al-Fatihah", "Al-Baqarah", "Al-Ma'idah", "Al-An'am", "Al-Mulk",
+            "Al-A'la", "Ash-Shams", "At-Tin", "An-Nas",
+    };
+
     private static final String[] TRACKS = {
             "https://media.assabile.com/assabile/recitations_7892537823/mp3/abdulghani-abdullah/abdalghny-abdallh-001-al-fatiha-228-4399.mp3",
             "https://media.assabile.com/assabile/recitations_7892537823/mp3/abdulghani-abdullah/abdalghny-abdallh-002-al-baqara-228-1068.mp3",
@@ -31,7 +38,6 @@ public final class ZikirPlayer {
     };
 
     private static MediaPlayer player;
-    private static int index;
     private static int failures;
 
     private ZikirPlayer() {
@@ -39,6 +45,12 @@ public final class ZikirPlayer {
 
     public static boolean isOn(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ON, false);
+    }
+
+    /** Index of the chosen surah (0 = Al-Fatihah). */
+    public static int selected(Context ctx) {
+        int i = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_SURAH, 0);
+        return (i >= 0 && i < TRACKS.length) ? i : 0;
     }
 
     /** Flips the saved state, starts or stops playback, and returns the new state. */
@@ -53,11 +65,31 @@ public final class ZikirPlayer {
         return next;
     }
 
+    /** Shows the surah list. Choosing one saves it, turns Zikir on and plays it. onChanged refreshes the button. */
+    public static void showPicker(Activity activity, Runnable onChanged) {
+        int current = selected(activity);
+        new AlertDialog.Builder(activity)
+                .setTitle("Pilih surah (Abdulghani Abdullah)")
+                .setSingleChoiceItems(NAMES, current, (dialog, which) -> {
+                    activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                            .putInt(KEY_SURAH, which)
+                            .putBoolean(KEY_ON, true)
+                            .apply();
+                    dialog.dismiss();
+                    start(activity);
+                    Toast.makeText(activity, "Zikir: " + NAMES[which], Toast.LENGTH_SHORT).show();
+                    if (onChanged != null) {
+                        onChanged.run();
+                    }
+                })
+                .setNegativeButton("Tutup", null)
+                .show();
+    }
+
     public static void start(Activity activity) {
         stop();
-        index = 0;
         failures = 0;
-        play(0);
+        play(selected(activity));
     }
 
     private static void play(int track) {
@@ -69,16 +101,13 @@ public final class ZikirPlayer {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build());
             mp.setOnPreparedListener(MediaPlayer::start);
-            mp.setOnCompletionListener(done -> {
-                index = (index + 1) % TRACKS.length;
-                play(index);
-            });
+            // The chosen surah repeats until turned off.
+            mp.setOnCompletionListener(done -> play(track));
             mp.setOnErrorListener((err, what, extra) -> {
                 Log.w(TAG, "Track " + track + " failed: " + what + "/" + extra);
                 failures++;
-                if (failures < TRACKS.length) {
-                    index = (index + 1) % TRACKS.length;
-                    play(index);
+                if (failures < 3) {
+                    play(track);
                 }
                 return true;
             });

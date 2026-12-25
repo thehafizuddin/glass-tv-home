@@ -1000,6 +1000,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 v.setAlpha(on ? 1f : 0.5f);
                 Toast.makeText(this, on ? "Zikir: ON" : "Zikir: OFF", Toast.LENGTH_SHORT).show();
             });
+            // Hold OK on the Zikir button to choose a surah.
+            btnZikir.setOnLongClickListener(v -> {
+                ZikirPlayer.showPicker(this, () -> v.setAlpha(ZikirPlayer.isOn(this) ? 1f : 0.5f));
+                return true;
+            });
         }
         if (btnSettings != null) {
             btnSettings.setOnClickListener(v -> showSettingsPopup());

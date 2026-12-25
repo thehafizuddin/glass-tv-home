@@ -2,12 +2,16 @@
 """Web remote for Glass TV: Quran on/off, next/previous surah, pick a surah, and the TV's remote keys.
 
 It runs on a computer that can reach the TV over adb (TV_HOST). It listens on one address only
-(--bind), so open it from a device on that private network. There is no login: whoever can reach
-the address can control the TV. Only the commands listed below are sent to the TV.
+(--bind). With --password-file, every page and every command asks for a username and password
+(HTTP Basic login); the username is --user and the password is read from that file, never from
+the code. Only the commands listed below are sent to the TV.
 
-  TV_HOST=100.68.102.40:5555 python3 tools/tv-remote/server.py --bind 100.104.89.33 --port 8765
+  TV_HOST=100.68.102.40:5555 python3 tools/tv-remote/server.py --bind 100.104.89.33 --port 8765 \
+      --user you@example.com --password-file /path/outside/repo/remote-password.txt
 """
 import argparse
+import base64
+import hmac
 import json
 import os
 import re
@@ -41,6 +45,13 @@ QURAN_ACTIONS = {
 
 TV = os.environ.get("TV_HOST", "100.68.102.40:5555")
 ADB_LOCK = threading.Lock()
+# Set by main(): the expected "Basic ..." header value, or None when the server runs without a login.
+AUTH_HEADER = None
+
+
+def make_auth_header(user, password):
+    token = base64.b64encode(f"{user}:{password}".encode("utf-8")).decode("ascii")
+    return "Basic " + token
 
 
 def load_names():
@@ -108,6 +119,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def is_allowed(self):
+        if AUTH_HEADER is None:
+            return True
+        given = self.headers.get("Authorization") or ""
+        return hmac.compare_digest(given.encode("utf-8"), AUTH_HEADER.encode("utf-8"))
+
+    def deny(self):
+        body = json.dumps({"ok": False, "error": "Login needed."}).encode("utf-8")
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Glass TV remote", charset="UTF-8"')
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def read_body(self):
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > 4096:
@@ -118,6 +145,8 @@ class Handler(BaseHTTPRequestHandler):
             return {}
 
     def do_GET(self):
+        if not self.is_allowed():
+            return self.deny()
         if self.path in ("/", "/index.html"):
             body = (HERE / "index.html").read_bytes()
             self.send_response(200)
@@ -133,6 +162,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"ok": False, "error": "Not found."})
 
     def do_POST(self):
+        if not self.is_allowed():
+            return self.deny()
         data = self.read_body()
         if self.path == "/api/key":
             key = KEYS.get(str(data.get("key", "")))
@@ -165,9 +196,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--bind", required=True, help="address to listen on, e.g. the Tailscale IP of this computer")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--user", help="username for the login (needs --password-file)")
+    parser.add_argument("--password-file", help="file holding the login password (keep it outside the repo)")
     args = parser.parse_args()
+    global AUTH_HEADER
+    if args.password_file:
+        if not args.user:
+            parser.error("--password-file needs --user")
+        password = Path(args.password_file).read_text(encoding="utf-8").strip()
+        if not password:
+            parser.error("the password file is empty")
+        AUTH_HEADER = make_auth_header(args.user, password)
     httpd = ThreadingHTTPServer((args.bind, args.port), Handler)
-    print(f"Glass TV remote on http://{args.bind}:{args.port} (TV {TV})", flush=True)
+    login = "with login" if AUTH_HEADER else "WITHOUT login"
+    print(f"Glass TV remote on http://{args.bind}:{args.port} (TV {TV}, {login})", flush=True)
     httpd.serve_forever()
 
 

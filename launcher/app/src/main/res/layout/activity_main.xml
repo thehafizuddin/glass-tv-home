@@ -863,6 +863,14 @@
                         app:lottie_loop="true" />
                 </FrameLayout>
 
+                <TextView
+                    android:id="@+id/btnZikir"
+                    style="@style/TopMenuButton"
+                    android:layout_width="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="Zikir"
+                    android:contentDescription="Zikir on atau off" />
+
                 <FrameLayout
                     android:id="@+id/btnSettingsContainer"
                     android:layout_width="wrap_content"

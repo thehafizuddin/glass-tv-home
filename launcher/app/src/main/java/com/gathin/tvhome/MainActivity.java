@@ -992,6 +992,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             btnCandyBox.setClipToOutline(true);
             updateTopBarUserIcon();
         }
+        View btnZikir = findViewById(R.id.btnZikir);
+        if (btnZikir != null) {
+            btnZikir.setAlpha(ZikirPlayer.isOn(this) ? 1f : 0.5f);
+            btnZikir.setOnClickListener(v -> {
+                boolean on = ZikirPlayer.toggle(this);
+                v.setAlpha(on ? 1f : 0.5f);
+                Toast.makeText(this, on ? "Zikir: ON" : "Zikir: OFF", Toast.LENGTH_SHORT).show();
+            });
+        }
         if (btnSettings != null) {
             btnSettings.setOnClickListener(v -> showSettingsPopup());
             btnSettings.setOnLongClickListener(v -> {

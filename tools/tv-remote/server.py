@@ -2,9 +2,9 @@
 """Web remote for Glass TV: Quran on/off, next/previous surah, pick a surah, and the TV's remote keys.
 
 It runs on a computer that can reach the TV over adb (TV_HOST). It listens on one address only
-(--bind). With --password-file, every page and every command asks for a username and password
-(HTTP Basic login); the username is --user and the password is read from that file, never from
-the code. Only the commands listed below are sent to the TV. With --icons-dir, app buttons show the
+(--bind). With --user and --password-file, the page shows a login form and every command needs a
+signed session cookie. The password is read from that file, never from the code. Repeat the pair for
+more accounts. The cookie is Secure: people must open the page over https. Only the commands listed below are sent to the TV. With --icons-dir, app buttons show the
 logos in that folder (<package>.png). The logos belong to other companies, so keep them outside the repo.
 
   TV_HOST=100.68.102.40:5555 python3 tools/tv-remote/server.py --bind 100.104.89.33 --port 8765 \
@@ -12,11 +12,12 @@ logos in that folder (<package>.png). The logos belong to other companies, so ke
       --icons-dir /path/outside/repo/tv-app-icons
 """
 import argparse
-import base64
+import hashlib
 import hmac
 import json
 import os
 import re
+import secrets
 import subprocess
 import threading
 import time
@@ -47,13 +48,63 @@ QURAN_ACTIONS = {
 
 TV = os.environ.get("TV_HOST", "100.68.102.40:5555")
 ADB_LOCK = threading.Lock()
-# Set by main(): the expected "Basic ..." header value, or None when the server runs without a login.
-AUTH_HEADER = None
+# Set by main(): [(username digest, password digest)]. Empty means the server runs without a login.
+ACCOUNTS = []
+SESSION_COOKIE = "tv_session"
+SESSION_SECONDS = 24 * 60 * 60
+# New on every start, so a restart (for example after a password change) signs everybody out.
+SESSION_KEY = secrets.token_bytes(32)
+FAILED_LOGIN_DELAY = 1.0  # seconds; logins are checked one at a time, so this limits password guessing
+LOGIN_LOCK = threading.Lock()
+_signed_out = {}  # session id -> expiry, for sessions ended before their time
+_signed_out_lock = threading.Lock()
 
 
-def make_auth_header(user, password):
-    token = base64.b64encode(f"{user}:{password}".encode("utf-8")).decode("ascii")
-    return "Basic " + token
+def digest(text):
+    """Fixed-length form of a login value, so a comparison does not show its length."""
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).digest()
+
+
+def add_account(user, password):
+    ACCOUNTS.append((digest(user), digest(password)))
+
+
+def check_login(user, password):
+    """True when both values belong to one account. Every account is compared, in constant time."""
+    user, password = digest(user), digest(password)
+    found = False
+    for good_user, good_password in ACCOUNTS:
+        found |= hmac.compare_digest(user, good_user) & hmac.compare_digest(password, good_password)
+    return found
+
+
+def sign(text):
+    return hmac.new(SESSION_KEY, text.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def new_session():
+    body = f"{int(time.time()) + SESSION_SECONDS}.{secrets.token_hex(16)}"
+    return f"{body}.{sign(body)}"
+
+
+def read_session(value):
+    """(session id, expiry) of a valid session, or None when it is forged, expired or signed out."""
+    body, _, signature = value.rpartition(".")
+    if not hmac.compare_digest(signature.encode("utf-8"), sign(body).encode("utf-8")):
+        return None
+    expiry, _, session_id = body.partition(".")
+    if int(expiry) <= time.time() or session_id in _signed_out:
+        return None
+    return session_id, int(expiry)
+
+
+def end_session(session):
+    session_id, expiry = session
+    now = time.time()
+    with _signed_out_lock:
+        for old in [k for k, v in _signed_out.items() if v <= now]:
+            del _signed_out[old]
+        _signed_out[session_id] = expiry
 
 
 def load_names():
@@ -193,51 +244,80 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def send_json(self, code, data):
+    def send_json(self, code, data, headers=None):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def session(self):
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == SESSION_COOKIE:
+                found = read_session(value)
+                if found:
+                    return found
+        return None
 
     def is_allowed(self):
-        if AUTH_HEADER is None:
-            return True
-        given = self.headers.get("Authorization") or ""
-        return hmac.compare_digest(given.encode("utf-8"), AUTH_HEADER.encode("utf-8"))
+        return not ACCOUNTS or self.session() is not None
 
     def deny(self):
-        body = json.dumps({"ok": False, "error": "Login needed."}).encode("utf-8")
-        self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="Glass TV remote", charset="UTF-8"')
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_json(401, {"ok": False, "error": "Login needed."})
+
+    def send_page(self):
+        """index.html in one of three views: login, signed-in, or open (a server without a login)."""
+        view = "open" if not ACCOUNTS else "signed-in" if self.session() else "login"
+        html = (HERE / "index.html").read_text(encoding="utf-8")
+        body = html.replace('data-view="open"', f'data-view="{view}"', 1).encode("utf-8")
+        self.send_response(401 if view == "login" else 200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def cookie_header(self, value, seconds):
+        return {"Set-Cookie": f"{SESSION_COOKIE}={value}; Max-Age={seconds}; Path=/; HttpOnly; Secure; SameSite=Lax"}
+
+    def login(self, data):
+        user, password = data.get("username"), data.get("password")
+        with LOGIN_LOCK:
+            ok = isinstance(user, str) and isinstance(password, str) and check_login(user, password)
+            if not ok:
+                time.sleep(FAILED_LOGIN_DELAY)
+        if not ok:
+            return self.send_json(401, {"ok": False, "error": "Wrong username or password."})
+        self.send_json(200, {"ok": True}, self.cookie_header(new_session(), SESSION_SECONDS))
+
+    def logout(self):
+        session = self.session()
+        if session:
+            end_session(session)
+        self.send_json(200, {"ok": True}, self.cookie_header("", 0))
 
     def read_body(self):
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > 4096:
             return {}
         try:
-            return json.loads(self.rfile.read(length).decode("utf-8"))
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
             return {}
+        return data if isinstance(data, dict) else {}
 
     def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            return self.send_page()
         if not self.is_allowed():
             return self.deny()
-        if self.path in ("/", "/index.html"):
-            body = (HERE / "index.html").read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-        elif self.path == "/api/status":
+        if self.path == "/api/status":
             self.send_json(200, read_status())
         elif self.path == "/api/surahs":
             self.send_json(200, {"names": NAMES})
@@ -257,9 +337,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"ok": False, "error": "Not found."})
 
     def do_POST(self):
+        data = self.read_body()
+        if self.path == "/api/login":
+            return self.login(data)
+        if self.path == "/api/logout":
+            return self.logout()
         if not self.is_allowed():
             return self.deny()
-        data = self.read_body()
         if self.path == "/api/key":
             key = KEYS.get(str(data.get("key", "")))
             if not key:
@@ -300,22 +384,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--bind", required=True, help="address to listen on, e.g. the Tailscale IP of this computer")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--user", help="username for the login (needs --password-file)")
-    parser.add_argument("--password-file", help="file holding the login password (keep it outside the repo)")
+    parser.add_argument("--user", action="append", default=[],
+                        help="username for the login (needs --password-file); repeat the pair for more accounts")
+    parser.add_argument("--password-file", action="append", default=[],
+                        help="file holding the login password (keep it outside the repo)")
     parser.add_argument("--icons-dir", help="folder with app logos named <package>.png (keep it outside the repo)")
     args = parser.parse_args()
-    global AUTH_HEADER
     if args.icons_dir:
         ICONS.update(load_icons(args.icons_dir))
-    if args.password_file:
-        if not args.user:
-            parser.error("--password-file needs --user")
-        password = Path(args.password_file).read_text(encoding="utf-8").strip()
-        if not password:
-            parser.error("the password file is empty")
-        AUTH_HEADER = make_auth_header(args.user, password)
+    if len(args.user) != len(args.password_file):
+        parser.error("give one --password-file for each --user")
+    for user, password_file in zip(args.user, args.password_file):
+        password = Path(password_file).read_text(encoding="utf-8").strip()
+        if not user or not password:
+            parser.error("a username or a password file is empty")
+        add_account(user, password)
     httpd = ThreadingHTTPServer((args.bind, args.port), Handler)
-    login = "with login" if AUTH_HEADER else "WITHOUT login"
+    login = "with login" if ACCOUNTS else "WITHOUT login"
     print(f"Glass TV remote on http://{args.bind}:{args.port} (TV {TV}, {login})", flush=True)
     httpd.serve_forever()
 

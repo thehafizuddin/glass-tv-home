@@ -1,17 +1,19 @@
 <!doctype html>
-<html lang="ms">
+<html lang="ms" data-view="open">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>Glass TV · Kawalan</title>
-<style>
+<style id="remote-css">
   :root { color-scheme: dark; --lime: #CEFA05; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.4 system-ui, sans-serif; color: #fff; background: #000; }
   main { max-width: 480px; margin: auto; padding: 24px 16px 28px; background: radial-gradient(ellipse at 100% 15%, #ffffff18, transparent 50%); }
   header, .line, .tools, .actions { display: flex; align-items: center; gap: 10px; }
   header { margin-bottom: 22px; }
+  #logout { margin-left: auto; min-height: 44px; padding: 0 14px; font-size: 13px; white-space: nowrap; }
+  @media (max-width: 359px) { header { gap: 6px; } #logout { padding: 0 7px; font-size: 12px; } }
   .mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 17px; background: #000; color: var(--lime); }
   h1, h2, p { margin: 0; }
   h1 { font-size: 29px; letter-spacing: -1.3px; }
@@ -50,12 +52,70 @@
     body { background: #000 radial-gradient(ellipse at 100% 15%, #ffffff18, transparent 50%) no-repeat; min-height: 100vh; }
   }
 </style>
+<style id="login-css">
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; color: #fff; background: #000 radial-gradient(ellipse at 19% 42%, #202020 0, transparent 46%); font: 16px/1.45 system-ui, sans-serif; }
+  main { min-height: 100vh; min-height: 100dvh; max-width: 1120px; margin: auto; padding: 40px 50px; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 700; }
+  .mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 17px; background: #101010; color: #cefa05; }
+  .stage { display: grid; grid-template-columns: 1fr 385px; align-items: center; gap: 56px; flex: 1; }
+  .art { width: 100%; max-width: 530px; display: block; margin: auto; }
+  .card { background: linear-gradient(140deg, #ffffff20, #ffffff0b); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); border: 1px solid #555; border-radius: 28px; padding: 28px; box-shadow: inset 0 1px 0 #ffffff19, 0 20px 55px #0006; }
+  h1 { margin: 0; font-size: 34px; letter-spacing: -1.4px; }
+  p { color: #c9c9c9; margin: 5px 0 22px; }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  input, button { width: 100%; font: inherit; border-radius: 14px; }
+  input { height: 52px; background: #171717; color: #fff; border: 1px solid #555; padding: 0 14px; }
+  button { height: 56px; background: #cefa05; color: #000; font-weight: 750; border: 0; margin-top: 22px; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #cefa05; outline-offset: 2px; }
+  aside { font-size: 14px; border-left: 3px solid #cefa05; padding-left: 10px; margin-top: 14px; }
+  footer { text-align: center; color: #c9c9c9; font-size: 12px; padding: 18px; }
+  .spin { display: inline-block; width: 15px; height: 15px; border: 2px solid #0004; border-top-color: #000; border-radius: 50%; vertical-align: -2px; margin-right: 8px; animation: s 1s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  @media (max-width: 700px) {
+    main { padding: 24px 28px 8px; }
+    .stage { display: flex; flex-direction: column; justify-content: center; gap: 15px; }
+    .art { height: 145px; margin: 6px auto 0; }
+    .card { width: 100%; padding: 23px; }
+    footer { margin-top: 12px; }
+  }
+</style>
+<script>
+// The server writes the view into the html tag: "login", "signed-in", or "open" when it has no login.
+const VIEW = document.documentElement.dataset.view;
+document.getElementById(VIEW === "login" ? "remote-css" : "login-css").remove();
+</script>
 </head>
 <body>
+<template id="login-page">
+<main>
+  <header><div class="mark"><svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="4"/><path d="M8 21h8"/></svg></div>Glass TV</header>
+  <div class="stage">
+    <svg class="art" aria-hidden="true" viewBox="0 0 460 300" fill="none"><defs><linearGradient id="g" x2=".8" y2="1"><stop stop-color="#383838"/><stop offset="1" stop-color="#090909"/></linearGradient></defs><rect x="26" y="27" width="360" height="208" rx="17" fill="url(#g)" stroke="#737373" stroke-width="2"/><rect x="37" y="38" width="338" height="186" rx="10" fill="#121212"/><g stroke="#cefa05" stroke-width="3"><path d="M38 160Q122 185 202 127T375 91"/><path opacity=".28" d="M38 177Q122 202 202 144T375 108"/></g><path d="M206 237v19m-56 1h112" stroke="#999" stroke-width="5"/><g transform="translate(317 132) rotate(14)"><rect width="77" height="145" rx="25" fill="url(#g)" stroke="#888"/><circle cx="39" cy="45" r="25" stroke="#666"/><circle cx="39" cy="45" r="11" fill="#cefa05"/><rect x="18" y="91" width="17" height="10" rx="5" fill="#666"/><rect x="43" y="91" width="17" height="10" rx="5" fill="#666"/></g></svg>
+    <form class="card" method="post">
+      <h1>Log masuk</h1>
+      <p>Log masuk untuk mengawal TV anda.</p>
+      <label for="u">Nama pengguna</label>
+      <input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <label for="p">Kata laluan</label>
+      <input id="p" name="password" type="password" autocomplete="current-password" required>
+      <aside role="alert" hidden></aside>
+      <button>Log masuk</button>
+    </form>
+  </div>
+  <footer>tvsembeso.apehtech.com</footer>
+</main>
+</template>
+
+<template id="remote-page">
 <main>
   <header>
     <div class="mark"><svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="4"/><path d="M8 21h8"/></svg></div>
     <div><h1>Glass TV</h1><p class="sub">Alat kawalan TV</p></div>
+    <button id="logout" hidden>Log keluar</button>
   </header>
 
   <section class="glass">
@@ -92,7 +152,42 @@
 
   <footer id="msg" role="status"></footer>
 </main>
+</template>
 <script>
+document.body.append(document.getElementById(VIEW === "login" ? "login-page" : "remote-page").content);
+
+function startLogin() {
+  const form = document.querySelector("form");
+  const button = form.querySelector("button");
+  const alertBox = form.querySelector("aside");
+  const fail = (text) => { alertBox.textContent = text; alertBox.hidden = false; };
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (button.disabled) return;
+    alertBox.hidden = true;
+    // Browsers drop a Secure cookie on a plain http address, so the login could never finish there.
+    if (!isSecureContext) return fail("Buka halaman ini melalui https untuk log masuk.");
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.innerHTML = '<span class="spin"></span>Sedang menyemak…';
+    try {
+      const r = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: form.username.value, password: form.password.value }),
+      });
+      if (r.ok) return location.replace("/");
+      fail(r.status === 401 ? "Nama pengguna atau kata laluan salah. Cuba lagi." : "Sambungan ke server gagal.");
+    } catch (e) {
+      fail("Sambungan ke server gagal.");
+    }
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button.textContent = "Log masuk";
+  });
+}
+
+function startRemote() {
 const $ = (id) => document.getElementById(id);
 let current = null;
 let busy = false;
@@ -120,6 +215,8 @@ async function call(path, body) {
   const opts = { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json" } };
   if (body) opts.body = JSON.stringify(body);
   const r = await fetch(path, opts);
+  // The session ended: load the page again, which now shows the login form.
+  if (r.status === 401) { location.reload(); return new Promise(() => {}); }
   return r.json();
 }
 
@@ -194,10 +291,21 @@ async function loadApps() {
   }
 }
 
+if (VIEW === "signed-in") {
+  $("logout").hidden = false;
+  $("logout").addEventListener("click", () => run(async () => {
+    await call("/api/logout", {});
+    location.reload();
+  }));
+}
+
 loadNames();
 loadApps();
 refresh();
 setInterval(refresh, 4000);
+}
+
+if (VIEW === "login") startLogin(); else startRemote();
 </script>
 </body>
 </html>

@@ -16,21 +16,16 @@ import java.util.Calendar;
 import java.util.TimeZone;
 
 /**
- * The daily ayat above the prayer times (weekly_ayah): one of 52 well-known short verses, a new one each
+ * The daily ayat above the prayer times (weekly_ayah): one of the Quran's 6,236 verses, a new one each
  * day in Malaysian time, with its Uthmani text and Abdullah Muhammad Basmeih's Malay translation from
  * Quran.com. Fetched once a day and kept, so Home shows it at once.
  */
 final class WeeklyAyah {
     private static final String TAG = "TvHome.Ayah";
     private static final String API = "https://api.quran.com/api/v4/";
-    /** Short enough for two lines of Arabic and a few of Malay; read in order, one a day. */
-    static final String[] VERSES = {
-            "2:152", "94:5", "13:28", "2:153", "20:25", "2:45", "3:8", "94:6", "3:134", "7:23",
-            "2:201", "93:5", "3:31", "40:60", "20:114", "2:156", "14:7", "4:28", "18:10", "17:24",
-            "6:162", "10:62", "11:115", "15:99", "16:128", "19:96", "20:46", "23:118", "33:41", "47:7",
-            "49:10", "50:16", "51:56", "55:13", "73:9", "76:9", "87:14", "93:3", "94:8", "96:1",
-            "103:2", "108:1", "110:3", "112:1", "2:155", "3:92", "28:24", "31:18", "35:34", "42:19",
-            "67:2", "9:129"};
+    /** Verses per surah, Al-Fatihah to An-Nas (Hafs count): 6,236 in all, the whole Quran. */
+    static final int[] VERSES_PER_SURAH = {7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6};
+    static final int TOTAL_VERSES = 6236;
     /** Abdullah Muhammad Basmeih (Malay), Saheeh International (English), Kemenag (Indonesian). */
     private static final int MALAY = 39, ENGLISH = 20, INDONESIAN = 33;
 
@@ -93,8 +88,19 @@ final class WeeklyAyah {
         return (int) ((c.getTimeInMillis() + c.getTimeZone().getOffset(c.getTimeInMillis())) / 86_400_000L);
     }
 
+    /**
+     * The verse for a day, from all 6,236. 1997 shares no factor with 6,236, so the days walk through every
+     * verse once in 6,236 days, in a mixed order rather than from Al-Fatihah onward.
+     */
     static String keyFor(int day) {
-        return VERSES[Math.floorMod(day, VERSES.length)];
+        int g = (int) Math.floorMod(day * 1997L, (long) TOTAL_VERSES);
+        for (int surah = 0; surah < VERSES_PER_SURAH.length; surah++) {
+            if (g < VERSES_PER_SURAH[surah]) {
+                return (surah + 1) + ":" + (g + 1);
+            }
+            g -= VERSES_PER_SURAH[surah];
+        }
+        return "1:1";
     }
 
     /** Today's verse from storage, or null when it has not been fetched yet. */

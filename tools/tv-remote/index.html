@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ms" data-view="open">
+<html lang="en" data-view="open">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<title>Glass TV · Kawalan</title>
+<title>Glass TV · Remote</title>
 <style id="remote-css">
   :root { color-scheme: dark; --color-lime: #CEFA05; --color-glass-edge: rgba(255,255,255,.13); --color-lime-wash: rgba(206,250,5,.10); --round: 26px; --radius-control: 17px; --radius-tile: 19px; }
   * { box-sizing: border-box; }
@@ -146,14 +146,14 @@ document.getElementById(VIEW === "login" ? "remote-css" : "login-css").remove();
   <div class="stage">
     <svg class="art" aria-hidden="true" viewBox="0 0 460 300" fill="none"><defs><linearGradient id="g" x2=".8" y2="1"><stop stop-color="#383838"/><stop offset="1" stop-color="#090909"/></linearGradient></defs><rect x="26" y="27" width="360" height="208" rx="17" fill="url(#g)" stroke="#737373" stroke-width="2"/><rect x="37" y="38" width="338" height="186" rx="10" fill="#121212"/><g stroke="#cefa05" stroke-width="3"><path d="M38 160Q122 185 202 127T375 91"/><path opacity=".28" d="M38 177Q122 202 202 144T375 108"/></g><path d="M206 237v19m-56 1h112" stroke="#999" stroke-width="5"/><g transform="translate(317 132) rotate(14)"><rect width="77" height="145" rx="25" fill="url(#g)" stroke="#888"/><circle cx="39" cy="45" r="25" stroke="#666"/><circle cx="39" cy="45" r="11" fill="#cefa05"/><rect x="18" y="91" width="17" height="10" rx="5" fill="#666"/><rect x="43" y="91" width="17" height="10" rx="5" fill="#666"/></g></svg>
     <form class="card" method="post">
-      <h1>Log masuk</h1>
-      <p>Log masuk untuk mengawal TV anda.</p>
-      <label for="u">Nama pengguna</label>
+      <h1>Log in</h1>
+      <p>Log in to control your TV.</p>
+      <label for="u">Username</label>
       <input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
-      <label for="p">Kata laluan</label>
+      <label for="p">Password</label>
       <input id="p" name="password" type="password" autocomplete="current-password" required>
       <aside role="alert" hidden></aside>
-      <button>Log masuk</button>
+      <button>Log in</button>
     </form>
   </div>
   <footer>tvsembeso.apehtech.com</footer>
@@ -198,54 +198,54 @@ document.getElementById(VIEW === "login" ? "remote-css" : "login-css").remove();
 <main class="shell">
   <header>
     <div class="brandmark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tvmark"/></svg></div>
-    <div class="brandcopy"><h1>Glass TV</h1><p>Remote TV keluarga</p></div>
-    <span id="live" class="live off"><i></i><span>Menyambung…</span></span>
+    <div class="brandcopy"><h1>Glass TV</h1><p>Family TV remote</p></div>
+    <span id="live" class="live off"><i></i><span>Connecting…</span></span>
   </header>
 
   <section class="card quran" aria-labelledby="name">
-    <div class="now-top"><span class="eyebrow">SEDANG DIBACA</span><span id="state" class="pill-on off">OFF</span></div>
-    <div class="now"><h3 id="name">Memuat…</h3></div>
+    <div class="now-top"><span class="eyebrow">NOW PLAYING</span><span id="state" class="pill-on off">OFF</span></div>
+    <div class="now"><h3 id="name">Loading…</h3></div>
     <p class="reciter">Mishary Alafasy</p>
-    <div class="actions" role="group" aria-label="Kawalan bacaan Quran">
-      <button class="ctl" type="button" data-act="prev" aria-label="Surah sebelumnya"><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg>Sebelum</button>
-      <button id="toggle" class="ctl primary" type="button" data-act="toggle" aria-label="Mainkan bacaan"><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span>Main</span></button>
-      <button class="ctl" type="button" data-act="next" aria-label="Surah seterusnya">Seterusnya<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
+    <div class="actions" role="group" aria-label="Quran controls">
+      <button class="ctl" type="button" data-act="prev" aria-label="Previous surah"><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg>Previous</button>
+      <button id="toggle" class="ctl primary" type="button" data-act="toggle" aria-label="Play recitation"><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
+      <button class="ctl" type="button" data-act="next" aria-label="Next surah">Next<svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
     </div>
-    <div class="pick-row"><label for="pick">Pilih surah</label><span id="surahs" class="count"></span></div>
+    <div class="pick-row"><label for="pick">Choose a surah</label><span id="surahs" class="count"></span></div>
     <div class="select-wrap">
-      <select id="pick"><option>Memuat senarai…</option></select>
+      <select id="pick"><option>Loading list…</option></select>
       <svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg>
     </div>
   </section>
 
   <section class="card remote" aria-labelledby="remote-title">
-    <div class="card-head"><h2 id="remote-title">Kawalan remote</h2><span class="meta">Tekan untuk hantar</span></div>
-    <div class="dial" role="group" aria-label="Pad arah">
-      <button class="dkey up" type="button" data-key="up" aria-label="Atas"><svg class="ic thick" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-up"/></svg></button>
-      <button class="dkey left" type="button" data-key="left" aria-label="Kiri"><svg class="ic thick" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg></button>
+    <div class="card-head"><h2 id="remote-title">Remote buttons</h2><span class="meta">Tap to send</span></div>
+    <div class="dial" role="group" aria-label="Direction pad">
+      <button class="dkey up" type="button" data-key="up" aria-label="Up"><svg class="ic thick" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-up"/></svg></button>
+      <button class="dkey left" type="button" data-key="left" aria-label="Left"><svg class="ic thick" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg></button>
       <button class="dkey ok" type="button" data-key="ok" aria-label="OK">OK</button>
-      <button class="dkey right" type="button" data-key="right" aria-label="Kanan"><svg class="ic thick" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
-      <button class="dkey down" type="button" data-key="down" aria-label="Bawah"><svg class="ic thick" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-down"/></svg></button>
+      <button class="dkey right" type="button" data-key="right" aria-label="Right"><svg class="ic thick" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
+      <button class="dkey down" type="button" data-key="down" aria-label="Down"><svg class="ic thick" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-down"/></svg></button>
     </div>
     <div class="tools">
-      <button class="tool" type="button" data-key="back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"/></svg>Kembali</button>
-      <button class="tool" type="button" data-key="home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home"/></svg>Utama</button>
+      <button class="tool" type="button" data-key="back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"/></svg>Back</button>
+      <button class="tool" type="button" data-key="home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
     </div>
-    <div class="volume" role="group" aria-label="Kawalan bunyi">
-      <button class="vol" type="button" data-key="voldown" aria-label="Turunkan kelantangan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-volminus"/></svg>Vol −</button>
-      <button class="vol mute" type="button" data-key="mute" aria-label="Senyapkan bunyi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mute"/></svg>Senyap</button>
-      <button class="vol" type="button" data-key="volup" aria-label="Naikkan kelantangan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-volplus"/></svg>Vol +</button>
+    <div class="volume" role="group" aria-label="Volume controls">
+      <button class="vol" type="button" data-key="voldown" aria-label="Volume down"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-volminus"/></svg>Vol −</button>
+      <button class="vol mute" type="button" data-key="mute" aria-label="Mute"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mute"/></svg>Mute</button>
+      <button class="vol" type="button" data-key="volup" aria-label="Volume up"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-volplus"/></svg>Vol +</button>
     </div>
   </section>
 
   <section class="card apps-card" aria-labelledby="apps-title">
-    <div class="card-head"><h2 id="apps-title">Aplikasi TV</h2><span id="count" class="meta"></span></div>
-    <div id="apps" class="apps"><p class="note">Memuat…</p></div>
+    <div class="card-head"><h2 id="apps-title">TV apps</h2><span id="count" class="meta"></span></div>
+    <div id="apps" class="apps"><p class="note">Loading…</p></div>
   </section>
 
   <footer>
-    <div class="status" role="status"><span class="dot"></span><span id="msg">Sedia menerima arahan.</span></div>
-    <button id="logout" class="logout" type="button" hidden>Log keluar</button>
+    <div class="status" role="status"><span class="dot"></span><span id="msg">Ready.</span></div>
+    <button id="logout" class="logout" type="button" hidden>Log out</button>
   </footer>
 </main>
 </template>
@@ -262,10 +262,10 @@ function startLogin() {
     if (button.disabled) return;
     alertBox.hidden = true;
     // Browsers drop a Secure cookie on a plain http address, so the login could never finish there.
-    if (!isSecureContext) return fail("Buka halaman ini melalui https untuk log masuk.");
+    if (!isSecureContext) return fail("Open this page over https to log in.");
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
-    button.innerHTML = '<span class="spin"></span>Sedang menyemak…';
+    button.innerHTML = '<span class="spin"></span>Checking…';
     try {
       const r = await fetch("/api/login", {
         method: "POST",
@@ -273,13 +273,13 @@ function startLogin() {
         body: JSON.stringify({ username: form.username.value, password: form.password.value }),
       });
       if (r.ok) return location.replace("/");
-      fail(r.status === 401 ? "Nama pengguna atau kata laluan salah. Cuba lagi." : "Sambungan ke server gagal.");
+      fail(r.status === 401 ? "Wrong username or password. Try again." : "Could not reach the server.");
     } catch (e) {
-      fail("Sambungan ke server gagal.");
+      fail("Could not reach the server.");
     }
     button.disabled = false;
     button.removeAttribute("aria-busy");
-    button.textContent = "Log masuk";
+    button.textContent = "Log in";
   });
 }
 
@@ -288,17 +288,17 @@ const $ = (id) => document.getElementById(id);
 let current = null;
 let busy = false;
 
-function say(text) { $("msg").textContent = text || "Sedia menerima arahan."; }
+function say(text) { $("msg").textContent = text || "Ready."; }
 
 function online(yes) {
   $("live").className = yes ? "live" : "live off";
-  $("live").lastElementChild.textContent = yes ? "Bersambung" : "Terputus";
+  $("live").lastElementChild.textContent = yes ? "Connected" : "Disconnected";
 }
 
 function show(st) {
   if (!st || !st.ok) {
     online(false);
-    $("name").textContent = "TV tak dapat dihubungi";
+    $("name").textContent = "TV not reachable";
     $("state").textContent = "—";
     $("state").className = "pill-on off";
     return;
@@ -308,8 +308,8 @@ function show(st) {
   $("state").textContent = st.on ? "ON" : "OFF";
   $("state").className = st.on ? "pill-on" : "pill-on off";
   $("toggle").querySelector("use").setAttribute("href", st.on ? "#i-stop" : "#i-play");
-  $("toggle").lastElementChild.textContent = st.on ? "Henti" : "Main";
-  $("toggle").setAttribute("aria-label", st.on ? "Hentikan bacaan" : "Mainkan bacaan");
+  $("toggle").lastElementChild.textContent = st.on ? "Stop" : "Play";
+  $("toggle").setAttribute("aria-label", st.on ? "Stop recitation" : "Play recitation");
   current = st.surah;
   const pick = $("pick");
   if (document.activeElement !== pick) pick.value = String(st.surah);
@@ -332,7 +332,7 @@ async function run(fn) {
   if (busy) return;
   busy = true;
   document.querySelectorAll("button, select").forEach((b) => b.disabled = true);
-  try { await fn(); } catch (e) { say("Sambungan ke server gagal."); }
+  try { await fn(); } catch (e) { say("Could not reach the server."); }
   busy = false;
   document.querySelectorAll("button, select").forEach((b) => b.disabled = false);
 }
@@ -359,10 +359,10 @@ async function loadNames() {
   try {
     const names = (await call("/api/surahs")).names || [];
     $("pick").replaceChildren(...names.map((n, i) => new Option(`${i + 1}. ${n}`, i)));
-    $("surahs").textContent = names.length + " surah";
+    $("surahs").textContent = names.length + " surahs";
     if (current !== null) $("pick").value = String(current);
   } catch (e) {
-    $("pick").innerHTML = "<option>Senarai tidak dapat dimuat</option>";
+    $("pick").innerHTML = "<option>Could not load the list</option>";
   }
 }
 
@@ -390,15 +390,15 @@ async function loadApps() {
   const box = $("apps");
   try {
     const res = await call("/api/apps");
-    if (!res.ok) { box.innerHTML = "<p class='note'>Senarai tidak dapat dimuat</p>"; return; }
+    if (!res.ok) { box.innerHTML = "<p class='note'>Could not load the list</p>"; return; }
     box.replaceChildren();
-    $("count").textContent = res.apps.length + " dalam TV";
+    $("count").textContent = res.apps.length + " on the TV";
     res.apps.forEach((app) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "app";
       b.dataset.package = app.package;
-      b.setAttribute("aria-label", "Buka " + app.name);
+      b.setAttribute("aria-label", "Open " + app.name);
       b.innerHTML = '<span class="app-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use/></svg></span><span class="app-name"></span>';
       b.querySelector("use").setAttribute("href", "#i-" + (APP_ICONS[app.package] || "tv"));
       b.lastElementChild.textContent = app.name;
@@ -416,7 +416,7 @@ async function loadApps() {
       box.appendChild(b);
     });
   } catch (e) {
-    box.innerHTML = "<p class='note'>Senarai tidak dapat dimuat</p>";
+    box.innerHTML = "<p class='note'>Could not load the list</p>";
   }
 }
 

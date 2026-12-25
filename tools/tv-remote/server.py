@@ -83,6 +83,52 @@ def tv_shell(*args):
     return ok, out
 
 
+# Friendly names for apps the TV has. Anything not listed here shows its package name.
+APP_LABELS = {
+    "com.netflix.ninja": "Netflix",
+    "com.google.android.youtube.tv": "YouTube",
+    "com.google.android.youtube.tvmusic": "YouTube Music",
+    "com.android.vending": "Play Store",
+    "com.iqiyi.i18n.tv": "iQIYI",
+    "com.stremio.one": "Stremio",
+    "in.startv.hotstar.dplus.tv": "Hotstar",
+    "net.flystream.tv": "FlyStream",
+    "appnovatica.tv": "OTT Navigator",
+    "com.aliftech.tvmalaysia": "TV Malaysia",
+    "com.tailscale.ipn": "Tailscale",
+    "com.mitv.gallery": "Gallery",
+    "com.mitv.tvhome.mitvplus": "Mi Plus",
+    "com.mitv.tvhome.atv": "Mi Home",
+    "com.xiaomi.mitv.mediaexplorer": "Media Explorer",
+    "com.xiaomi.mitv.smartshare": "Screen mirror",
+}
+APPS_TTL = 600  # seconds to keep the app list before asking the TV again
+_apps_cache = {"at": 0.0, "apps": []}
+
+
+def list_apps(force=False):
+    """Apps the TV can open from its launcher, as {package, name, component}. Cached for a few minutes."""
+    if not force and _apps_cache["apps"] and time.time() - _apps_cache["at"] < APPS_TTL:
+        return _apps_cache["apps"]
+    ok, out = tv_shell("cmd", "package", "query-activities", "--brief",
+                       "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER")
+    if not ok:
+        return _apps_cache["apps"]
+    seen, apps = set(), []
+    for line in out.splitlines():
+        s = line.strip()
+        if not s or " " in s or "/" not in s or "=" in s or s.endswith(":"):
+            continue
+        pkg, _, act = s.partition("/")
+        if pkg in seen or pkg == PACKAGE or not act:
+            continue
+        seen.add(pkg)
+        apps.append({"package": pkg, "name": APP_LABELS.get(pkg, pkg), "component": s})
+    apps.sort(key=lambda a: a["name"].lower())
+    _apps_cache.update(at=time.time(), apps=apps)
+    return apps
+
+
 def read_status():
     ok, out = tv_shell("cat", STATUS_FILE)
     if not ok:
@@ -158,6 +204,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, read_status())
         elif self.path == "/api/surahs":
             self.send_json(200, {"names": NAMES})
+        elif self.path == "/api/apps":
+            apps = list_apps()
+            self.send_json(200, {"ok": bool(apps), "apps": apps, "error": "" if apps else "The TV's app list is not available right now."})
         else:
             self.send_json(404, {"ok": False, "error": "Not found."})
 
@@ -171,6 +220,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(400, {"ok": False, "error": "Unknown button."})
             ok, out = tv_shell("input", "keyevent", key)
             return self.send_json(200 if ok else 502, {"ok": ok, "error": "" if ok else out})
+        if self.path == "/api/launch":
+            package = str(data.get("package", ""))
+            app = next((a for a in list_apps() if a["package"] == package), None)
+            if not app:
+                return self.send_json(400, {"ok": False, "error": "That app is not on the TV."})
+            ok, out = tv_shell("am", "start", "-n", app["component"])
+            if ok and "Error" in out:
+                ok = False
+            return self.send_json(200 if ok else 502, {"ok": ok, "error": "" if ok else "Could not open " + app["name"] + "."})
         if self.path == "/api/quran":
             action = str(data.get("action", ""))
             if action not in QURAN_ACTIONS:

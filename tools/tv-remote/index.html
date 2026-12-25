@@ -31,6 +31,8 @@
   .pad .down { grid-column: 2; grid-row: 3; }
   .tools { margin-top: 10px; }
   #msg { min-height: 22px; font-size: 14px; color: #f5c26b; margin: 6px 2px 0; }
+  .apps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .apps button { min-height: 64px; font-size: 15px; word-break: break-word; }
 </style>
 </head>
 <body>
@@ -50,6 +52,11 @@
       <button id="next" data-act="next">Seterusnya ⏭</button>
     </div>
     <select id="pick" aria-label="Pilih surah"><option>Memuat senarai…</option></select>
+  </section>
+
+  <section class="card">
+    <div class="label">Apps dalam TV</div>
+    <div id="apps" class="apps"><button disabled>Memuat…</button></div>
   </section>
 
   <section class="card">
@@ -138,7 +145,28 @@ async function loadNames() {
   }
 }
 
+async function loadApps() {
+  const box = $("apps");
+  try {
+    const res = await call("/api/apps");
+    if (!res.ok) { box.innerHTML = "<button disabled>Senarai tidak dapat dimuat</button>"; return; }
+    box.innerHTML = "";
+    res.apps.forEach((app) => {
+      const b = document.createElement("button");
+      b.textContent = app.name;
+      b.addEventListener("click", () => run(async () => {
+        const out = await call("/api/launch", { package: app.package });
+        say(out.ok ? "" : out.error);
+      }));
+      box.appendChild(b);
+    });
+  } catch (e) {
+    box.innerHTML = "<button disabled>Senarai tidak dapat dimuat</button>";
+  }
+}
+
 loadNames();
+loadApps();
 refresh();
 setInterval(refresh, 4000);
 </script>

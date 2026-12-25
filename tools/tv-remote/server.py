@@ -38,6 +38,9 @@ KEYS = {
     "ok": "KEYCODE_DPAD_CENTER",
     "back": "KEYCODE_BACK",
     "home": "KEYCODE_HOME",
+    "volup": "KEYCODE_VOLUME_UP",
+    "voldown": "KEYCODE_VOLUME_DOWN",
+    "mute": "KEYCODE_VOLUME_MUTE",
 }
 QURAN_ACTIONS = {
     "toggle": "com.gathin.tvhome.QURAN_TOGGLE",

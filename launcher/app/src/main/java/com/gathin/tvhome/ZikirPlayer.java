@@ -1,24 +1,29 @@
 package com.gathin.tvhome;
 
+import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
-import android.media.AudioAttributes;
-import android.media.MediaPlayer;
 import android.util.Log;
-
-import java.io.IOException;
+import android.view.ViewGroup;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
 
 /**
- * Zikir / Quran audio for the home screen. Off by default.
- * STREAM_URL stays empty until the recording's licence is confirmed by the owner.
+ * Zikir button on the home screen. Off by default.
+ * Plays the chosen YouTube video through YouTube's official embed player, inside a tiny hidden WebView.
+ * Turning it off removes the WebView, which stops playback.
  */
 public final class ZikirPlayer {
     private static final String TAG = "TvHome.Zikir";
     private static final String PREFS = "zikir_player";
     private static final String KEY_ON = "on";
 
-    public static final String STREAM_URL = "";
+    /** YouTube video id to embed when Zikir is turned on. */
+    public static final String VIDEO_ID = "Coy3n4RX8QQ";
 
-    private static MediaPlayer player;
+    private static WebView webView;
 
     private ZikirPlayer() {
     }
@@ -28,53 +33,52 @@ public final class ZikirPlayer {
     }
 
     /** Flips the saved state, starts or stops playback, and returns the new state. */
-    public static boolean toggle(Context ctx) {
-        boolean next = !isOn(ctx);
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, next).apply();
+    public static boolean toggle(Activity activity) {
+        boolean next = !isOn(activity);
+        activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, next).apply();
         if (next) {
-            start();
+            start(activity);
         } else {
             stop();
         }
         return next;
     }
 
-    public static void start() {
-        if (STREAM_URL.isEmpty()) {
-            Log.w(TAG, "No stream URL set; nothing to play");
-            return;
-        }
+    @SuppressLint("SetJavaScriptEnabled")
+    public static void start(Activity activity) {
         stop();
         try {
-            player = new MediaPlayer();
-            player.setAudioAttributes(new AudioAttributes.Builder()
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .build());
-            player.setDataSource(STREAM_URL);
-            player.setLooping(true);
-            player.setOnPreparedListener(MediaPlayer::start);
-            player.setOnErrorListener((mp, what, extra) -> {
-                Log.w(TAG, "Playback error " + what + "/" + extra);
-                stop();
-                return true;
-            });
-            player.prepareAsync();
-        } catch (IOException | IllegalStateException e) {
-            Log.w(TAG, "Could not start playback", e);
+            WebView view = new WebView(activity);
+            WebSettings settings = view.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setMediaPlaybackRequiresUserGesture(false);
+            view.setWebChromeClient(new WebChromeClient());
+            String html = "<html><body style=\"margin:0;background:#000\">"
+                    + "<iframe width=\"100%\" height=\"100%\" frameborder=\"0\" allow=\"autoplay\" "
+                    + "src=\"https://www.youtube.com/embed/" + VIDEO_ID
+                    + "?autoplay=1&loop=1&playlist=" + VIDEO_ID + "&playsinline=1\"></iframe>"
+                    + "</body></html>";
+            view.loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "utf-8", null);
+            // A 1x1 view keeps the page alive and playing without showing a picture on the home screen.
+            ViewGroup root = activity.findViewById(android.R.id.content);
+            root.addView(view, new FrameLayout.LayoutParams(1, 1));
+            webView = view;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not start the Zikir player", e);
             stop();
         }
     }
 
     public static void stop() {
-        if (player != null) {
-            try {
-                player.stop();
-            } catch (IllegalStateException ignored) {
-                // Not prepared yet; release below is still safe.
+        if (webView != null) {
+            WebView view = webView;
+            webView = null;
+            view.stopLoading();
+            view.loadUrl("about:blank");
+            if (view.getParent() instanceof ViewGroup) {
+                ((ViewGroup) view.getParent()).removeView(view);
             }
-            player.release();
-            player = null;
+            view.destroy();
         }
     }
 }

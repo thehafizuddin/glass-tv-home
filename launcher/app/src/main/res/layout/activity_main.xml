@@ -890,7 +890,7 @@
                         android:paddingEnd="0dp"
                         android:drawablePadding="0dp"
                         android:contentDescription="@string/settings"
-                        android:drawableStart="@drawable/ic_settings" />
+                        android:drawableStart="@drawable/ic_settings_tune" />
 
                     <View
                         android:id="@+id/badgeSettingsUpdate"

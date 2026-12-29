@@ -30,6 +30,8 @@ import java.util.Date;
  * underneath is where it was.
  */
 public class AzanActivity extends Activity {
+    /** The card and the azan close by themselves after this long when no key is pressed. */
+    private static final long AUTO_CLOSE_MS = 30_000L;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private MediaPlayer player;
     private AudioManager audio;
@@ -99,7 +101,7 @@ public class AzanActivity extends Activity {
         TextView name = text(pNames[validPrayerIdx], outfit, 28, 0xFFFFFFFF, 500);
         name.setSingleLine(true);
         nameRow.addView(name);
-        TextView time = text(when, outfit, 20, 0xCCFFFFFF, 300);
+        TextView time = text(when, outfit, 16, 0xCCFFFFFF, 300);
         time.setSingleLine(true);
         time.setPadding(dp(14), 0, 0, dp(3));
         nameRow.addView(time);
@@ -117,6 +119,9 @@ public class AzanActivity extends Activity {
         // On Android 14 (Chromecast Sabrina, etc.), calling setBackgroundBlurRadius before
         // setContentView dereferences a null DecorView inside PhoneWindow and throws NullPointerException.
         setContentView(card);
+        // The floating theme limits the width on 1080p TVs and cuts the clock off: size to the card.
+        w.setLayout(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT);
+        handler.postDelayed(this::finish, AUTO_CLOSE_MS);
 
         if (Build.VERSION.SDK_INT >= 31) {
             try {
